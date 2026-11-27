@@ -8,18 +8,18 @@ export async function generateMetadata() {
   return { title: t.auth.register.title };
 }
 
-export default async function RegisterPage() {
-  const { t, locale } = await getI18n();
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const [{ next }, { t, locale }] = await Promise.all([searchParams, getI18n()]);
   const r = t.auth.register;
   const wilayas = WILAYAS.map(([code, ar, latin]) => [code, `${code} — ${locale === "ar" ? ar : latin}`] as [string, string]);
   return (
     <>
       <h1 className="text-3xl font-bold">{r.title}</h1>
       <p className="mt-2 mb-8 text-muted">{r.subtitle}</p>
-      <RegisterForm t={r} common={t.common} wilayas={wilayas} />
+      <RegisterForm next={next} t={r} common={t.common} wilayas={wilayas} />
       <p className="mt-8 text-center text-sm text-muted">
         {r.haveAccount}{" "}
-        <Link href="/login" className="font-semibold text-primary hover:underline">
+        <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="font-semibold text-primary hover:underline">
           {r.login}
         </Link>
       </p>

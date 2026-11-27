@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -65,12 +66,12 @@ export default async function HomePage() {
         />
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-10 pb-20 md:pt-16 lg:grid-cols-[1fr_1.05fr] lg:pb-24">
           <div>
-            <p className="animate-fade-up flex flex-wrap items-center gap-x-2 text-sm font-bold text-primary">
+            <p className="animate-fade-up inline-block rounded-full border border-primary/15 bg-primary-soft px-4 py-1.5 text-base font-extrabold whitespace-pre text-primary">
               {h.motto.map((m, i) => (
-                <span key={m} className="inline-flex items-center gap-2">
-                  {i > 0 && <span className="size-1.5 rounded-full bg-sun" aria-hidden />}
+                <Fragment key={m}>
+                  {i > 0 && <span className="text-sun"> • </span>}
                   {m}
-                </span>
+                </Fragment>
               ))}
             </p>
             <h1 className="text-display mt-5 text-ink">
@@ -79,7 +80,7 @@ export default async function HomePage() {
             </h1>
             <p className="text-lead animate-fade-up mt-6 max-w-xl text-muted [animation-delay:160ms]">{h.subtitle}</p>
             <div className="animate-fade-up mt-9 flex flex-wrap gap-3 [animation-delay:240ms]">
-              <Link href="/register" className="btn-primary btn-lg group">
+              <Link href="/start" className="btn-primary btn-lg group">
                 {h.ctaPrimary}
                 <ArrowRight className={arrow} />
               </Link>
@@ -270,7 +271,7 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
-            <Link href="/register" className="btn-primary group mt-8">
+            <Link href="/start" className="btn-primary group mt-8">
               {t.nav.getStarted}
               <ArrowRight className={arrow} />
             </Link>
@@ -315,7 +316,7 @@ export default async function HomePage() {
           <h2 className="text-h2 relative mx-auto max-w-2xl">{h.finalTitle}</h2>
           <p className="text-lead relative mx-auto mt-4 max-w-xl text-white/80">{h.finalBody}</p>
           <div className="relative mt-9 flex flex-wrap justify-center gap-3">
-            <Link href="/register" className="btn-sun btn-lg group">
+            <Link href="/start" className="btn-sun btn-lg group">
               {h.finalCta}
               <ArrowRight className={arrow} />
             </Link>

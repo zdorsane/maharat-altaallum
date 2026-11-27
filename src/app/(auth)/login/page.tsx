@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <LoginForm next={next} t={l} common={t.common} />
       <p className="mt-8 text-center text-sm text-muted">
         {l.noAccount}{" "}
-        <Link href="/register" className="font-semibold text-primary hover:underline">
+        <Link href={next ? `/register?next=${encodeURIComponent(next)}` : "/register"} className="font-semibold text-primary hover:underline">
           {l.createAccount}
         </Link>
       </p>

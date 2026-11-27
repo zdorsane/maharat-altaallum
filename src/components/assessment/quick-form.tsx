@@ -1,9 +1,10 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, CheckCircle2, ChevronDown, FileText, LoaderCircle, Send, UserPlus } from "lucide-react";
 import { submitQuickAssessmentAction } from "@/app/parent/assessment-actions";
+import type { ActionState } from "@/lib/action";
 import { DIFFICULTY_SECTIONS, SECTION_KEYS, type SectionKey } from "@/lib/assessment";
 import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/dictionaries/ar";
@@ -39,14 +40,11 @@ export function QuickAssessmentForm({
   const [notes, setNotes] = useState(initial.notes);
   const [open, setOpen] = useState<SectionKey | null>(initial.items.length ? null : "WRITING");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [state, formAction, pending] = useActionState(submitQuickAssessmentAction, null);
+  const [state, setState] = useState<ActionState>(null);
+  const [pending, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
-  // Server-side validation errors are shown in the same places as client ones.
-  useEffect(() => {
-    if (state && !state.ok) setErrors(state.errors ?? {});
-  }, [state]);
 
   const child = kids.find((k) => k.id === childId);
   const countIn = (s: SectionKey) => DIFFICULTY_SECTIONS[s].filter((k) => items.includes(k)).length;
@@ -76,7 +74,16 @@ export function QuickAssessmentForm({
     items.forEach((k) => fd.append("items", k));
     fd.set("notes", notes);
     if (initial.assessmentId) fd.set("assessmentId", initial.assessmentId);
-    startTransition(() => formAction(fd));
+    // Called directly (not via a form action) so a network failure shows an error and keeps every answer.
+    startTransition(async () => {
+      try {
+        const res = await submitQuickAssessmentAction(null, fd);
+        setState(res);
+        if (res && !res.ok) setErrors(res.errors ?? {});
+      } catch {
+        setState({ ok: false, message: q.errors.generic });
+      }
+    });
   }
 
   // ── Success screen ──
@@ -104,67 +111,102 @@ export function QuickAssessmentForm({
     );
   }
 
+  // Progress for the 3-step strip: difficulties → summary → send.
+  const step = items.length === 0 ? 0 : notes.trim().length === 0 ? 1 : 2;
+  const compactChild = kids.length === 1 && !!child;
+
   return (
-    <div className="space-y-8">
-      {/* 1 ── Child */}
-      <section id="choose-child" className="card scroll-mt-28 rounded-[1.75rem] p-6">
-        <h2 className="mb-4 flex items-center gap-3 text-xl font-extrabold">
-          <span className="grid size-8 place-items-center rounded-full bg-primary text-sm text-on-primary">1</span>
-          {q.chooseChild}
-        </h2>
-        {kids.length === 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
-            <p className="text-sm text-muted">{q.noChildren}</p>
-            <Link href="/parent/children/new?next=case" className="btn-primary">
-              <UserPlus className="size-4" />
-              {q.addChild}
-            </Link>
-          </div>
-        ) : (
-          <div role="radiogroup" aria-label={q.chooseChild} className="flex flex-wrap gap-3">
-            {kids.map((k) => {
-              const on = k.id === childId;
-              return (
-                <label
-                  key={k.id}
+    <div className="space-y-6 sm:space-y-8">
+      {/* Steps */}
+      <ol aria-label={q.title} className="grid grid-cols-3 gap-2">
+        {q.steps.map((label, i) => {
+          const done = i < step;
+          const current = i === step;
+          return (
+            <li key={label} aria-current={current ? "step" : undefined} className="flex flex-col items-center gap-1.5 text-center">
+              <span className="flex w-full items-center">
+                <span className={cn("h-1 flex-1 rounded-full transition-colors duration-500", i === 0 ? "opacity-0" : i <= step ? "bg-primary" : "bg-line")} />
+                <span
                   className={cn(
-                    "flex min-w-40 cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 transition has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-primary/25",
-                    on ? "border-primary bg-primary-soft" : "border-line hover:border-primary/40",
-                    editing && !on && "pointer-events-none opacity-40",
+                    "grid size-9 shrink-0 place-items-center rounded-full text-sm font-extrabold transition-all duration-500",
+                    done ? "bg-primary text-on-primary" : current ? "bg-primary-soft text-primary ring-4 ring-primary/20" : "bg-surface-2 text-muted",
                   )}
                 >
-                  <input
-                    type="radio"
-                    name="child"
-                    className="sr-only"
-                    checked={on}
-                    disabled={editing && !on}
-                    onChange={() => {
-                      setChildId(k.id);
-                      setErrors((e) => ({ ...e, childId: "" }));
-                    }}
-                  />
-                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl font-extrabold", on ? "bg-primary text-on-primary" : "bg-sun text-[#29204D]")}>{initials(k.firstName)}</span>
-                  <span className="font-extrabold">{k.firstName}</span>
-                  {on && <Check className="ms-auto size-5 text-primary" strokeWidth={3} />}
-                </label>
-              );
-            })}
-          </div>
-        )}
-        {errors.childId && <p className="field-error mt-3 text-sm">{errors.childId}</p>}
-      </section>
+                  {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
+                </span>
+                <span className={cn("h-1 flex-1 rounded-full transition-colors duration-500", i === 2 ? "opacity-0" : i < step ? "bg-primary" : "bg-line")} />
+              </span>
+              <span className={cn("text-xs font-bold sm:text-sm", current ? "text-primary" : "text-muted")}>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
 
-      {/* 2 ── Type of difficulty + problems */}
+      {/* Child */}
+      {compactChild ? (
+        <p className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sun font-extrabold text-[#29204D]">{initials(child.firstName)}</span>
+          <span>
+            <span className="text-sm text-muted">{q.childLabel}</span> <strong className="text-primary">{child.firstName}</strong>
+          </span>
+        </p>
+      ) : (
+        <section id="choose-child" className="card scroll-mt-28 rounded-[1.75rem] p-5 sm:p-6">
+          <h2 className="mb-4 text-lg font-extrabold sm:text-xl">{q.chooseChild}</h2>
+          {kids.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 p-4">
+              <p className="text-sm text-muted">{q.noChildren}</p>
+              <Link href="/parent/children/new?next=case" className="btn-primary">
+                <UserPlus className="size-4" />
+                {q.addChild}
+              </Link>
+            </div>
+          ) : (
+            <div role="radiogroup" aria-label={q.chooseChild} className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
+              {kids.map((k) => {
+                const on = k.id === childId;
+                return (
+                  <label
+                    key={k.id}
+                    className={cn(
+                      "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-2xl border-2 px-3 py-2.5 transition sm:min-w-40 sm:gap-3 sm:px-4 sm:py-3 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-primary/25",
+                      on ? "border-primary bg-primary-soft" : "border-line hover:border-primary/40",
+                      editing && !on && "pointer-events-none opacity-40",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="child"
+                      className="sr-only"
+                      checked={on}
+                      disabled={editing && !on}
+                      onChange={() => {
+                        setChildId(k.id);
+                        setErrors((e) => ({ ...e, childId: "" }));
+                      }}
+                    />
+                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl font-extrabold", on ? "bg-primary text-on-primary" : "bg-sun text-[#29204D]")}>{initials(k.firstName)}</span>
+                    <span className="truncate font-extrabold">{k.firstName}</span>
+                    {on && <Check className="ms-auto size-5 text-primary" strokeWidth={3} />}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {errors.childId && <p className="field-error mt-3 text-sm">{errors.childId}</p>}
+        </section>
+      )}
+
+      {/* Step 1 ── Difficulties */}
       <section id="choose-type" className="scroll-mt-28">
-        <h2 className="flex items-center gap-3 text-xl font-extrabold">
-          <span className="grid size-8 place-items-center rounded-full bg-primary text-sm text-on-primary">2</span>
+        <h2 className="flex items-center gap-3 text-lg font-extrabold sm:text-xl">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm text-on-primary">1</span>
           {q.typeTitle}
         </h2>
-        <p className="mt-1 mb-5 text-muted">{q.typeHint}</p>
+        <p className="mt-1 mb-5 text-sm text-muted sm:text-base">{q.typeHint}</p>
 
         {/* One list only: on mobile it sits right under its card (CSS order), on desktop below the row. */}
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-3 sm:gap-4 md:grid-cols-3">
           {SECTION_KEYS.map((s, idx) => {
             const n = countIn(s);
             const isOpen = open === s;
@@ -178,68 +220,65 @@ export function QuickAssessmentForm({
                 aria-controls={`panel-${s}`}
                 className={cn(
                   CARD_ORDER[idx],
-                  "group relative flex cursor-pointer flex-col items-start gap-3 rounded-[1.5rem] border-2 bg-surface p-5 text-start transition duration-300",
+                  "group relative flex cursor-pointer items-center gap-4 rounded-[1.5rem] border-2 bg-surface p-4 text-start transition duration-300 md:flex-col md:items-start md:gap-3 md:p-5",
                   isOpen ? cn("ring-4 shadow-[var(--shadow-float)]", TONES[s].ring) : n > 0 ? "border-primary/50" : "border-line hover:-translate-y-0.5 hover:border-primary/40",
                 )}
               >
-                <span className={cn("grid size-14 place-items-center rounded-2xl text-3xl transition-transform duration-300 group-hover:scale-110", TONES[s].soft)} aria-hidden>
+                <span className={cn("grid size-12 shrink-0 place-items-center rounded-2xl text-2xl transition-transform duration-300 group-hover:scale-110 md:size-14 md:text-3xl", TONES[s].soft)} aria-hidden>
                   {ICONS[s]}
                 </span>
-                <span>
-                  <span className="block text-xl font-extrabold">{c.title}</span>
-                  <span className="block text-sm font-bold text-primary">{c.subtitle}</span>
-                </span>
-                <span className="text-sm text-muted">{c.desc}</span>
-                <span className="mt-auto flex w-full items-center justify-between gap-2 pt-1">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-extrabold md:text-xl">{c.title}</span>
+                  <span className="hidden text-sm text-muted md:mt-1 md:block">{c.desc}</span>
                   {n > 0 ? (
-                    <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold", TONES[s].chip)}>
+                    <span className={cn("mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold", TONES[s].chip)}>
                       <Check className="size-3.5" strokeWidth={3} />
                       {fmt(q.selected, { n })}
                     </span>
                   ) : (
-                    <span className="text-xs font-semibold text-muted">{q.openHint}</span>
+                    <span className="mt-1 block text-xs font-semibold text-muted">{q.openHint}</span>
                   )}
-                  <ChevronDown className={cn("size-5 text-muted transition-transform duration-300", isOpen && "rotate-180 text-primary")} />
                 </span>
+                <ChevronDown className={cn("size-5 shrink-0 text-muted transition-transform duration-300 md:absolute md:end-5 md:top-6", isOpen && "rotate-180 text-primary")} />
               </button>
             );
           })}
 
-        {open && (
-          <fieldset
-            id={`panel-${open}`}
-            key={open}
-            className={cn("animate-fade-up rounded-[1.5rem] border-2 p-5 sm:p-6 md:order-last md:col-span-3", PANEL_ORDER[SECTION_KEYS.indexOf(open)], TONES[open].ring.split(" ")[1], TONES[open].soft)}
-          >
-            <legend className="sr-only">{fmt(q.problemsOf, { type: q.cards[open].title })}</legend>
-            <p className="mb-4 flex items-center gap-2 font-extrabold">
-              <span aria-hidden className="text-xl">
-                {ICONS[open]}
-              </span>
-              {fmt(q.problemsOf, { type: q.cards[open].title })}
-            </p>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {DIFFICULTY_SECTIONS[open].map((key) => {
-                const on = items.includes(key);
-                return (
-                  <label
-                    key={key}
-                    className={cn(
-                      "flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 bg-surface px-4 py-3 text-sm font-semibold transition select-none has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-primary/25",
-                      on ? "border-primary text-primary" : "border-transparent hover:border-primary/30",
-                    )}
-                  >
-                    <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(key)} />
-                    <span className={cn("grid size-6 shrink-0 place-items-center rounded-lg border-2 transition", on ? "border-primary bg-primary text-on-primary" : "border-muted/40")}>
-                      {on && <Check className="size-4" strokeWidth={3.5} />}
-                    </span>
-                    {itemLabels[key as keyof typeof itemLabels]}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
+          {open && (
+            <fieldset
+              id={`panel-${open}`}
+              key={open}
+              className={cn("animate-fade-up rounded-[1.5rem] border-2 p-4 sm:p-6 md:order-last md:col-span-3", PANEL_ORDER[SECTION_KEYS.indexOf(open)], TONES[open].ring.split(" ")[1], TONES[open].soft)}
+            >
+              <legend className="sr-only">{fmt(q.problemsOf, { type: q.cards[open].title })}</legend>
+              <p className="mb-4 flex items-center gap-2 font-extrabold">
+                <span aria-hidden className="text-xl">
+                  {ICONS[open]}
+                </span>
+                {fmt(q.problemsOf, { type: q.cards[open].title })}
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {DIFFICULTY_SECTIONS[open].map((key) => {
+                  const on = items.includes(key);
+                  return (
+                    <label
+                      key={key}
+                      className={cn(
+                        "flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-2 bg-surface px-4 py-3 text-sm font-semibold transition select-none active:scale-[0.99] has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-primary/25",
+                        on ? "border-primary text-primary" : "border-transparent hover:border-primary/30",
+                      )}
+                    >
+                      <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(key)} />
+                      <span className={cn("grid size-6 shrink-0 place-items-center rounded-lg border-2 transition", on ? "border-primary bg-primary text-on-primary" : "border-muted/40")}>
+                        {on && <Check className="size-4" strokeWidth={3.5} />}
+                      </span>
+                      {itemLabels[key as keyof typeof itemLabels]}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
         </div>
         {errors.items && (
           <p role="alert" className="mt-3 flex items-center gap-2 text-sm font-semibold text-coral">
@@ -247,62 +286,65 @@ export function QuickAssessmentForm({
             {errors.items}
           </p>
         )}
+
+        {/* Live recap of the ticked problems, grouped with ordinals. */}
+        <div aria-live="polite" className="mt-5 rounded-[1.5rem] border-2 border-dashed border-primary/25 bg-surface p-4 sm:p-5">
+          <p className="mb-3 font-extrabold">{q.selectionTitle}</p>
+          {groups.length === 0 ? (
+            <p className="text-sm text-muted">{q.emptySummary}</p>
+          ) : (
+            <ol className="grid gap-3 md:grid-cols-3">
+              {groups.map((s, i) => (
+                <li key={s} className="animate-fade-in rounded-2xl bg-surface-2 p-4">
+                  <p className="mb-2 font-extrabold">
+                    {q.ordinals[i]} {q.cards[s].subtitle}
+                  </p>
+                  <ul className="space-y-1.5 text-sm">
+                    {DIFFICULTY_SECTIONS[s]
+                      .filter((k) => items.includes(k))
+                      .map((k) => (
+                        <li key={k} className="flex gap-2">
+                          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+                          {itemLabels[k as keyof typeof itemLabels]}
+                        </li>
+                      ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </section>
 
-      {/* 3 ── Automatic summary */}
-      <section ref={summaryRef} aria-live="polite" className="overflow-hidden rounded-[1.75rem] border-2 border-primary/20 bg-surface shadow-[var(--shadow-card)]">
-        <div className="bg-[linear-gradient(135deg,var(--primary),#6d4fe0)] px-6 py-4 text-white">
-          <h2 className="flex items-center gap-3 text-xl font-extrabold">
-            <span className="grid size-8 place-items-center rounded-full bg-white/20 text-sm">3</span>
-            {q.summaryTitle}
+      {/* Step 2 ── Summary of the problems */}
+      <section ref={summaryRef} className="overflow-hidden rounded-[1.75rem] border-2 border-primary/20 bg-surface shadow-[var(--shadow-card)]">
+        <div className="bg-[linear-gradient(135deg,var(--primary),#6d4fe0)] px-5 py-4 text-white sm:px-6">
+          <h2 className="flex items-center gap-3 text-lg font-extrabold sm:text-xl">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/20 text-sm">2</span>
+            <label htmlFor="notes">{q.summaryTitle}</label>
+            <span className="text-sm font-semibold text-white/75">({q.optional})</span>
           </h2>
         </div>
-        <div className="space-y-5 p-6">
-          <p className="text-lg">
-            <strong>{q.childLabel}</strong> {child ? <span className="font-extrabold text-primary">{child.firstName}</span> : <span className="text-muted">{q.noChildSelected}</span>}
-          </p>
-          <div>
-            <p className="mb-3 font-bold">{q.difficultiesLabel}</p>
-            {groups.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{q.emptySummary}</p>
-            ) : (
-              <ol className="space-y-4">
-                {groups.map((s, i) => (
-                  <li key={s} className="animate-fade-in rounded-2xl bg-surface-2 p-4">
-                    <p className="mb-2 font-extrabold">
-                      {q.ordinals[i]} {q.cards[s].subtitle}
-                    </p>
-                    <ul className="space-y-1.5 text-sm">
-                      {DIFFICULTY_SECTIONS[s]
-                        .filter((k) => items.includes(k))
-                        .map((k) => (
-                          <li key={k} className="flex gap-2">
-                            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-                            {itemLabels[k as keyof typeof itemLabels]}
-                          </li>
-                        ))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-          <div>
-            <label htmlFor="notes" className="label">
-              {q.notes}
-            </label>
-            <textarea id="notes" dir="auto" rows={4} maxLength={3000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={q.notesPlaceholder} className="field text-base" />
-          </div>
+        <div className="p-5 sm:p-6">
+          <textarea id="notes" dir="auto" rows={5} maxLength={3000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={q.notesPlaceholder} className="field text-base leading-relaxed" />
         </div>
       </section>
 
+      {/* Step 3 ── Send */}
       {state?.message && !state.ok && (
-        <p role="alert" className="rounded-2xl bg-coral-soft px-4 py-3 text-sm font-semibold text-coral">
-          {state.message}
-        </p>
+        <div role="alert" className="flex items-start gap-3 rounded-2xl bg-coral-soft px-4 py-3 text-sm font-semibold text-coral">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <p>
+            {state.message} {q.keepData}
+          </p>
+        </div>
       )}
 
-      <div className="flex justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <span className="flex items-center gap-2 text-sm font-bold text-muted">
+          <span className="grid size-7 place-items-center rounded-full bg-primary text-xs text-on-primary">3</span>
+          {q.steps[2]}
+        </span>
         <button type="button" onClick={askConfirm} disabled={pending || kids.length === 0} className="btn-primary btn-lg w-full max-w-md text-lg">
           {pending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5 rtl:-scale-x-100" />}
           {pending ? q.submitting : editing ? q.update : q.submit}

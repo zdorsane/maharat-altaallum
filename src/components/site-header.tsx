@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { ROLE_HOME } from "@/lib/constants";
@@ -17,7 +18,7 @@ export async function SiteHeader() {
     { href: "/specialists", label: t.nav.specialists },
     { href: "/contact", label: t.nav.contact },
   ];
-  const account = user ? { href: ROLE_HOME[user.role], label: t.common.mySpace } : { href: "/register", label: t.nav.getStarted };
+  const account = user ? { href: ROLE_HOME[user.role], label: t.common.mySpace } : { href: "/start", label: t.nav.getStarted };
 
   return (
     <>
@@ -86,12 +87,12 @@ export async function SiteFooter() {
         <div>
           <Logo tone="light" />
           <p className="mt-5 max-w-xs text-sm leading-relaxed">{t.footer.tagline}</p>
-          <p className="mt-4 flex items-center gap-2 text-sm font-bold text-[#F6B94D]">
+          <p className="mt-4 text-sm font-bold whitespace-pre text-[#F6B94D]">
             {t.home.motto.map((m, i) => (
-              <span key={m} className="inline-flex items-center gap-2">
-                {i > 0 && <span className="size-1 rounded-full bg-white/50" aria-hidden />}
+              <Fragment key={m}>
+                {i > 0 && <span className="text-white/60"> • </span>}
                 {m}
-              </span>
+              </Fragment>
             ))}
           </p>
           <div className="mt-6 flex gap-2">
