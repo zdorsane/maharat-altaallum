@@ -96,7 +96,7 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
   await audit(user.id, "REGISTER", "User", user.id);
   await createSession(user);
   await flash(t.auth.messages.welcome);
-  redirect("/parent");
+  redirect(safeNext(formData.get("next"), "PARENT"));
 }
 
 export async function logoutAction() {

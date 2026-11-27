@@ -6,12 +6,13 @@ import { registerAction } from "../actions";
 import { Field, FormMessage, PasswordField, Select, SubmitButton } from "@/components/form";
 import type { Dict } from "@/lib/i18n/dictionaries/ar";
 
-export function RegisterForm({ t, common, wilayas }: { t: Dict["auth"]["register"]; common: Dict["common"]; wilayas: [string, string][] }) {
+export function RegisterForm({ next, t, common, wilayas }: { next?: string; t: Dict["auth"]["register"]; common: Dict["common"]; wilayas: [string, string][] }) {
   const [state, action] = useActionState(registerAction, null);
   const kept = (k: string) => String(state?.data?.[k] ?? "");
   const pw = { showLabel: common.showPassword, hideLabel: common.hidePassword };
   return (
     <form action={action} className="space-y-4">
+      <input type="hidden" name="next" value={next ?? ""} />
       <FormMessage state={state} />
       <Field name="fullName" label={t.fullName} autoComplete="name" required state={state} defaultValue={kept("fullName")} />
       <div className="grid gap-4 sm:grid-cols-2">
