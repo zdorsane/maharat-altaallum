@@ -37,6 +37,11 @@ export const siteFr: SiteDict = {
     areasSubtitle: "Quatre domaines clés, chacun avec une observation attentive et un accompagnement adapté au rythme de l'enfant.",
     learnMore: "En savoir plus",
     showLess: "Réduire",
+    pickHint: "Cochez les observations qui correspondent à l'enfant (choix multiple), puis continuez.",
+    picked: "{n} observation(s) cochée(s)",
+    pickedShort: "{n}",
+    pickCta: "Continuer avec ces observations",
+    pickClear: "Effacer la sélection",
     areas: [
       {
         title: "Difficultés de lecture",

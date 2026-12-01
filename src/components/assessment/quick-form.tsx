@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, CheckCircle2, ChevronDown, FileText, LoaderCircle, Send, UserPlus } from "lucide-react";
 import { submitQuickAssessmentAction } from "@/app/parent/assessment-actions";
@@ -9,6 +9,7 @@ import { DIFFICULTY_SECTIONS, SECTION_KEYS, type SectionKey } from "@/lib/assess
 import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/dictionaries/ar";
 import { cn, initials } from "@/lib/utils";
+import { clearObservations, readObservations } from "@/components/home/observations";
 
 const ICONS: Record<SectionKey, string> = { WRITING: "✍️", SPELLING: "📝", READING: "📖" };
 const TONES: Record<SectionKey, { soft: string; ring: string; chip: string }> = {
@@ -28,11 +29,13 @@ export function QuickAssessmentForm({
   itemLabels,
   kids,
   initial,
+  homeAreas,
 }: {
   q: Dict["quick"];
   itemLabels: Dict["assessment"]["items"];
   kids: Child[];
   initial: { childId: string; items: string[]; notes: string; assessmentId?: string };
+  homeAreas: { title: string; more: string[] }[];
 }) {
   const editing = !!initial.assessmentId;
   const [childId, setChildId] = useState(initial.childId);
@@ -44,6 +47,20 @@ export function QuickAssessmentForm({
   const [pending, startTransition] = useTransition();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
+
+  // Observations ticked on the home page pre-fill the summary of a new assessment.
+  useEffect(() => {
+    if (editing) return;
+    const picked = readObservations();
+    if (!picked.length) return;
+    const lines = homeAreas
+      .map((a, i) => {
+        const chosen = picked.filter((k) => k.startsWith(`${i}.`)).map((k) => a.more[Number(k.split(".")[1])]).filter(Boolean);
+        return chosen.length ? `• ${a.title}: ${chosen.join("، ")}` : "";
+      })
+      .filter(Boolean);
+    if (lines.length) setNotes((cur) => (cur.trim() ? cur : [q.fromHome, ...lines, ""].join("\n")));
+  }, [editing, homeAreas, q.fromHome]);
 
 
   const child = kids.find((k) => k.id === childId);
@@ -80,6 +97,7 @@ export function QuickAssessmentForm({
         const res = await submitQuickAssessmentAction(null, fd);
         setState(res);
         if (res && !res.ok) setErrors(res.errors ?? {});
+        if (res?.ok) clearObservations();
       } catch {
         setState({ ok: false, message: q.errors.generic });
       }

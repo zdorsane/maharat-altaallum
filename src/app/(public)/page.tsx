@@ -31,6 +31,7 @@ import { GoldStar, Sparkle } from "@/components/brand/decor";
 import { Disclaimer } from "@/components/ui";
 import { CountUp, Parallax } from "@/components/motion";
 import { Words, wordCount } from "@/components/words";
+import { ObservationBar, ObservationCount, ObservationList, ObservationProvider } from "@/components/home/observations";
 
 const AREAS = [
   { Art: ReadingArt, Icon: BookOpen, panel: "bg-primary-soft", chip: "bg-primary text-on-primary" },
@@ -108,6 +109,11 @@ export default async function HomePage() {
       {/* ── Learning difficulties ────────────────────────── */}
       <section id="about" className="mx-auto max-w-6xl px-4 py-20">
         <SectionHeading eyebrow={h.areasEyebrow} title={h.areasTitle} subtitle={h.areasSubtitle} />
+        <ObservationProvider>
+        <p className="reveal mb-6 flex items-center gap-2 text-sm font-semibold text-primary">
+          <Check className="size-4" strokeWidth={3} />
+          {h.pickHint}
+        </p>
         <div className="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {h.areas.map((a, i) => {
             const { Art, Icon, panel, chip } = AREAS[i];
@@ -122,6 +128,7 @@ export default async function HomePage() {
                       <Icon className="size-[18px]" />
                     </span>
                     <h3 className="text-lg leading-snug font-extrabold">{a.title}</h3>
+                    <ObservationCount area={i} label={h.pickedShort} />
                   </div>
                   <p className="mt-3 text-sm text-muted">{a.body}</p>
                   <details className="group/more mt-4">
@@ -130,20 +137,15 @@ export default async function HomePage() {
                       <span className="hidden group-open/more:inline">{h.showLess}</span>
                       <ChevronDown className="size-4 transition-transform group-open/more:rotate-180" />
                     </summary>
-                    <ul className="animate-fade-in mt-3 space-y-2 border-t border-line pt-3 text-sm">
-                      {a.more.map((m) => (
-                        <li key={m} className="flex gap-2">
-                          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-sun" aria-hidden />
-                          {m}
-                        </li>
-                      ))}
-                    </ul>
+                    <ObservationList area={i} items={a.more} />
                   </details>
                 </div>
               </article>
             );
           })}
         </div>
+        <ObservationBar labels={{ picked: h.picked, cta: h.pickCta, clear: h.pickClear }} />
+        </ObservationProvider>
       </section>
 
       {/* ── How AFAQ works ───────────────────────────────── */}

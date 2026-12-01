@@ -2,6 +2,7 @@ import type { QuickDict } from "./quick-ar";
 
 export const quickFr: QuickDict = {
   quick: {
+    fromHome: "Observations cochées sur la page d'accueil :",
     steps: ["Difficultés", "Résumé", "Envoi"],
     selectionTitle: "Difficultés sélectionnées",
     optional: "facultatif",

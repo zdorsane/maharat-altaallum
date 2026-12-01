@@ -40,7 +40,7 @@ export default async function NewAssessmentPage({ searchParams }: { searchParams
         <Info className="mt-0.5 size-4 shrink-0" />
         {t.assessment.disclaimer}
       </p>
-      <QuickAssessmentForm q={t.quick} itemLabels={t.assessment.items} kids={kids} initial={initial} />
+      <QuickAssessmentForm q={t.quick} itemLabels={t.assessment.items} kids={kids} initial={initial} homeAreas={t.home.areas.map((a) => ({ title: a.title, more: a.more }))} />
     </div>
   );
 }

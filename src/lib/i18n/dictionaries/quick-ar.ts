@@ -1,6 +1,7 @@
 // Single-page learning-difficulty assessment — Arabic reference.
 export const quickAr = {
   quick: {
+    fromHome: "الملاحظات المختارة من الصفحة الرئيسية:",
     steps: ["اختيار الصعوبات", "الملخص", "الإرسال"],
     selectionTitle: "الصعوبات المختارة",
     optional: "اختياري",
