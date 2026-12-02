@@ -10,6 +10,7 @@ import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/dictionaries/ar";
 import { cn, initials } from "@/lib/utils";
 import { clearObservations, readObservations } from "@/components/home/observations";
+import { ConsultationInfo } from "./consultation-info";
 
 const ICONS: Record<SectionKey, string> = { WRITING: "✍️", SPELLING: "📝", READING: "📖" };
 const TONES: Record<SectionKey, { soft: string; ring: string; chip: string }> = {
@@ -368,6 +369,8 @@ export function QuickAssessmentForm({
           {pending ? q.submitting : editing ? q.update : q.submit}
         </button>
       </div>
+
+      <ConsultationInfo />
 
       {/* Confirmation */}
       <dialog
