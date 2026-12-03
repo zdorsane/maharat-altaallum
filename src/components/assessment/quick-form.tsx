@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertCircle, Check, CheckCircle2, ChevronDown, FileText, LoaderCircle, Send, UserPlus } from "lucide-react";
 import { submitQuickAssessmentAction } from "@/app/parent/assessment-actions";
 import type { ActionState } from "@/lib/action";
-import { DIFFICULTY_SECTIONS, SECTION_KEYS, type SectionKey } from "@/lib/assessment";
+import { DIFFICULTY_SECTIONS, SECTION_KEYS, type ConsultationMode, type SectionKey } from "@/lib/assessment";
 import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/dictionaries/ar";
 import { cn, initials } from "@/lib/utils";
@@ -35,13 +35,15 @@ export function QuickAssessmentForm({
   q: Dict["quick"];
   itemLabels: Dict["assessment"]["items"];
   kids: Child[];
-  initial: { childId: string; items: string[]; notes: string; assessmentId?: string };
+  initial: { childId: string; items: string[]; notes: string; mode: ConsultationMode | ""; teacherNote: string; assessmentId?: string };
   homeAreas: { title: string; more: string[] }[];
 }) {
   const editing = !!initial.assessmentId;
   const [childId, setChildId] = useState(initial.childId);
   const [items, setItems] = useState<string[]>(initial.items);
   const [notes, setNotes] = useState(initial.notes);
+  const [mode, setMode] = useState<ConsultationMode | "">(initial.mode);
+  const [teacherNote, setTeacherNote] = useState(initial.teacherNote);
   const [open, setOpen] = useState<SectionKey | null>(initial.items.length ? null : "WRITING");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<ActionState>(null);
@@ -91,6 +93,8 @@ export function QuickAssessmentForm({
     fd.set("childId", childId);
     items.forEach((k) => fd.append("items", k));
     fd.set("notes", notes);
+    fd.set("consultationMode", mode);
+    fd.set("consultationNote", teacherNote);
     if (initial.assessmentId) fd.set("assessmentId", initial.assessmentId);
     // Called directly (not via a form action) so a network failure shows an error and keeps every answer.
     startTransition(async () => {
@@ -370,7 +374,7 @@ export function QuickAssessmentForm({
         </button>
       </div>
 
-      <ConsultationInfo />
+      <ConsultationInfo mode={mode} onModeChange={setMode} note={teacherNote} onNoteChange={setTeacherNote} />
 
       {/* Confirmation */}
       <dialog

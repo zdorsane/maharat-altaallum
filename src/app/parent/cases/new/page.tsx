@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireParent } from "@/lib/parent";
 import { getI18n } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/config";
-import { EDITABLE_CASE_STATUSES, splitList } from "@/lib/assessment";
+import { CONSULTATION_MODES, EDITABLE_CASE_STATUSES, splitList, type ConsultationMode } from "@/lib/assessment";
 import { PageHeader } from "@/components/ui";
 import { BackLink } from "@/components/parent/bits";
 import { QuickAssessmentForm } from "@/components/assessment/quick-form";
@@ -20,7 +20,7 @@ export default async function NewAssessmentPage({ searchParams }: { searchParams
   const kids = await db.child.findMany({ where: { parentId: user.parentProfileId }, orderBy: { createdAt: "asc" }, select: { id: true, firstName: true } });
 
   // Edit mode: only the parent's own submitted assessment, and only before the review starts.
-  let initial = { childId: kids.find((k) => k.id === sp.child)?.id ?? (kids.length === 1 ? kids[0].id : ""), items: [] as string[], notes: "", assessmentId: undefined as string | undefined };
+  let initial = { childId: kids.find((k) => k.id === sp.child)?.id ?? (kids.length === 1 ? kids[0].id : ""), items: [] as string[], notes: "", mode: "" as ConsultationMode | "", teacherNote: "", assessmentId: undefined as string | undefined };
   if (sp.assessment) {
     const a = await db.difficultyAssessment.findFirst({
       where: { id: sp.assessment, status: "SUBMITTED", child: { parentId: user.parentProfileId } },
@@ -28,7 +28,14 @@ export default async function NewAssessmentPage({ searchParams }: { searchParams
     });
     if (!a?.case) redirect("/parent/cases");
     if (!EDITABLE_CASE_STATUSES.includes(a.case.status)) redirect(`/parent/cases/${a.case.id}`);
-    initial = { childId: a.childId, items: splitList(a.items), notes: a.summary ?? "", assessmentId: a.id };
+    initial = {
+      childId: a.childId,
+      items: splitList(a.items),
+      notes: a.summary ?? "",
+      mode: (CONSULTATION_MODES as readonly string[]).includes(a.consultationMode ?? "") ? (a.consultationMode as ConsultationMode) : "",
+      teacherNote: a.consultationNote ?? "",
+      assessmentId: a.id,
+    };
   }
   const editingName = initial.assessmentId ? kids.find((k) => k.id === initial.childId)?.firstName : null;
 

@@ -1,4 +1,4 @@
-import { BookOpen, Check, Handshake, MapPin, PencilLine, SpellCheck, Video } from "lucide-react";
+import { BookOpen, Check, Handshake, MapPin, NotebookPen, PencilLine, SpellCheck, Video } from "lucide-react";
 import { DIFFICULTY_SECTIONS, SECTION_KEYS, splitList, type SectionKey } from "@/lib/assessment";
 import type { Dict } from "@/lib/i18n/dictionaries/ar";
 import { cn } from "@/lib/utils";
@@ -86,15 +86,24 @@ export function AssessmentSummary({ a, t, showText = true }: { a: AssessmentLike
             <div>
               <p className="text-xs font-bold tracking-wide text-muted uppercase">{t.assessment.consultationPref}</p>
               <p className="font-bold">{t.assessment.modes[mode].title}</p>
-              {a.consultationNote && (
-                <p dir="auto" className="mt-1 text-muted">
-                  {a.consultationNote}
-                </p>
-              )}
             </div>
           </div>
         )}
       </div>
+
+      {a.consultationNote && (
+        <div className="flex items-start gap-3 rounded-2xl border border-sun/40 bg-sun-soft p-4 text-sm">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sun text-[#29204D]">
+            <NotebookPen className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-bold tracking-wide text-sun-ink uppercase">{t.quick.teacherNote}</p>
+            <p dir="auto" className="mt-1 whitespace-pre-line">
+              {a.consultationNote}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

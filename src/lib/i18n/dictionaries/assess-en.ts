@@ -221,7 +221,7 @@ export const assessEn: AssessDict = {
     observation: "Initial observations from the parent — not a diagnosis",
     summary: "Parent's summary",
     consultation: "Preferred consultation",
-    consultationNote: "Parent's notes on timing",
+    consultationNote: "Teacher's remarks for the parent",
     priorSupport: "History",
     documents: "Documents",
     noDocuments: "No documents.",

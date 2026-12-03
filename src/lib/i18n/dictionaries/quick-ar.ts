@@ -1,6 +1,8 @@
 // Single-page learning-difficulty assessment — Arabic reference.
 export const quickAr = {
   quick: {
+    teacherNote: "ملاحظات الأستاذ للولي",
+    teacherNotif: { title: "ملاحظات جديدة من الأستاذ", body: "أُضيفت ملاحظات الأستاذ إلى ملف {child} ({ref})." },
     fromHome: "الملاحظات المختارة من الصفحة الرئيسية:",
     steps: ["اختيار الصعوبات", "الملخص", "الإرسال"],
     selectionTitle: "الصعوبات المختارة",
