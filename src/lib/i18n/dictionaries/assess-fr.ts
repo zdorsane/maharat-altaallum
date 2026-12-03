@@ -221,7 +221,7 @@ export const assessFr: AssessDict = {
     observation: "Observations initiales du parent — pas un diagnostic",
     summary: "Résumé du parent",
     consultation: "Mode de consultation souhaité",
-    consultationNote: "Remarques du parent sur les horaires",
+    consultationNote: "Remarques du professeur pour le parent",
     priorSupport: "Antécédents",
     documents: "Documents",
     noDocuments: "Aucun document.",

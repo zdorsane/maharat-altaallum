@@ -2,6 +2,9 @@ import type { QuickDict } from "./quick-ar";
 
 export const quickFr: QuickDict = {
   quick: {
+    teacherNote: "Remarques du professeur pour le parent",
+    teacherNotif: { title: "Nouvelles remarques du professeur", body: "Les remarques du professeur ont été ajoutées au dossier de {child} ({ref})." },
+    fromHome: "Observations cochées sur la page d'accueil :",
     steps: ["Difficultés", "Résumé", "Envoi"],
     selectionTitle: "Difficultés sélectionnées",
     optional: "facultatif",

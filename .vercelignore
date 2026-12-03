@@ -1,0 +1,12 @@
+# Never upload local secrets or build output with a CLI deploy.
+.env
+.env.local
+.env.*.local
+.env.development*
+.env.production*
+node_modules
+.next
+storage/uploads/*
+*.db
+*.db-journal
+*.tmp.mjs

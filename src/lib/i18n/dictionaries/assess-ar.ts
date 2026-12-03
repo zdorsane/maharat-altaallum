@@ -214,7 +214,7 @@ export const assessAr = {
     observation: "ملاحظات أولية من الولي — ليست تشخيصًا",
     summary: "ملخص الولي",
     consultation: "طريقة الاستشارة المفضّلة",
-    consultationNote: "ملاحظات الولي حول المواعيد",
+    consultationNote: "ملاحظات الأستاذ للولي",
     priorSupport: "السوابق",
     documents: "الوثائق",
     noDocuments: "لا توجد وثائق.",

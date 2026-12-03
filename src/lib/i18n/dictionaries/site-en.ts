@@ -37,6 +37,11 @@ export const siteEn: SiteDict = {
     areasSubtitle: "Four key areas, each with careful observation and support adapted to the child's pace.",
     learnMore: "Learn more",
     showLess: "Show less",
+    pickHint: "Tick the observations that apply to the child (multiple choice), then continue.",
+    picked: "{n} observation(s) selected",
+    pickedShort: "{n}",
+    pickCta: "Continue with these observations",
+    pickClear: "Clear selection",
     areas: [
       {
         title: "Reading difficulties",

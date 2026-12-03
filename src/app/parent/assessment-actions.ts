@@ -6,16 +6,25 @@ import { audit, rateLimit } from "@/lib/server-utils";
 import type { ActionState } from "@/lib/action";
 import { fmt } from "@/lib/i18n/config";
 import { getI18n, type Dict } from "@/lib/i18n/server";
-import { DIFFICULTY_SECTIONS, EDITABLE_CASE_STATUSES, isDifficulty, sectionsWithItems } from "@/lib/assessment";
+import { CONSULTATION_MODES, DIFFICULTY_SECTIONS, EDITABLE_CASE_STATUSES, isDifficulty, sectionsWithItems, type ConsultationMode } from "@/lib/assessment";
 import { caseStaffRecipients, newCaseReference, notifyUsers, requireParent } from "@/lib/parent";
 
 /** Plain-text version of the automatic summary, stored as the case description. */
-function summaryText(t: Dict, childName: string, items: string[], notes: string) {
+function summaryText(t: Dict, childName: string, items: string[], notes: string, mode: ConsultationMode | null, teacherNote: string) {
   const groups = sectionsWithItems(items).map((s, i) => {
     const lines = DIFFICULTY_SECTIONS[s].filter((k) => items.includes(k)).map((k) => `- ${t.assessment.items[k]}`);
     return `${t.quick.ordinals[i]} ${t.quick.cards[s].subtitle}\n${lines.join("\n")}`;
   });
-  return [`${t.quick.childLabel} ${childName}`, t.quick.difficultiesLabel, ...groups, notes ? `${t.quick.notes}\n${notes}` : ""].filter(Boolean).join("\n\n");
+  return [
+    `${t.quick.childLabel} ${childName}`,
+    t.quick.difficultiesLabel,
+    ...groups,
+    notes ? `${t.quick.notes}\n${notes}` : "",
+    mode ? `${t.assessment.consultationPref}: ${t.assessment.modes[mode].title}` : "",
+    teacherNote ? `${t.quick.teacherNote}\n${teacherNote}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /**
@@ -31,6 +40,9 @@ export async function submitQuickAssessmentAction(_: ActionState, formData: Form
   const items = [...new Set(formData.getAll("items").map(String).filter(isDifficulty))];
   const notes = String(formData.get("notes") ?? "").trim().slice(0, 3000);
   const assessmentId = String(formData.get("assessmentId") ?? "") || null;
+  const rawMode = String(formData.get("consultationMode") ?? "");
+  const mode = (CONSULTATION_MODES as readonly string[]).includes(rawMode) ? (rawMode as ConsultationMode) : null;
+  const teacherNote = String(formData.get("consultationNote") ?? "").trim().slice(0, 2000);
 
   const errors: Record<string, string> = {};
   if (!childId) errors.childId = e.child;
@@ -43,7 +55,13 @@ export async function submitQuickAssessmentAction(_: ActionState, formData: Form
 
   const itemsStr = items.join(",");
   const categories = sectionsWithItems(items).map((key) => ({ key }));
-  const description = summaryText(t, child.firstName, items, notes);
+  const description = summaryText(t, child.firstName, items, notes, mode, teacherNote);
+  const extra = { consultationMode: mode, consultationNote: teacherNote || null };
+  // The teacher's remarks are meant for the parent: they get a notification pointing to the file.
+  const notifyTeacherNote = (caseId: string, reference: string) =>
+    teacherNote
+      ? notifyUsers([user.id], (tt) => ({ title: tt.quick.teacherNotif.title, body: fmt(tt.quick.teacherNotif.body, { child: child.firstName, ref: reference }) }), `/parent/cases/${caseId}`)
+      : Promise.resolve();
 
   // ── Update an already-submitted assessment (allowed until the team starts reviewing). ──
   if (assessmentId) {
@@ -53,7 +71,7 @@ export async function submitQuickAssessmentAction(_: ActionState, formData: Form
     });
     if (!a?.case || !EDITABLE_CASE_STATUSES.includes(a.case.status)) return { ok: false, message: e.locked };
     await db.$transaction([
-      db.difficultyAssessment.update({ where: { id: a.id }, data: { items: itemsStr, clearSections: "", summary: notes || null } }),
+      db.difficultyAssessment.update({ where: { id: a.id }, data: { items: itemsStr, clearSections: "", summary: notes || null, ...extra } }),
       db.case.update({
         where: { id: a.case.id },
         data: { description, categories: { set: categories }, events: { create: { type: "ASSESSMENT_UPDATED", actorId: user.id } } },
@@ -61,6 +79,7 @@ export async function submitQuickAssessmentAction(_: ActionState, formData: Form
     ]);
     await audit(user.id, "ASSESSMENT_UPDATE", "DifficultyAssessment", a.id);
     await notifyUsers(await caseStaffRecipients(a.case.id), (tt) => ({ title: tt.assessment.eventUpdated, body: a.case!.reference }), `/review/cases/${a.case.id}`);
+    if (teacherNote !== (a.consultationNote ?? "")) await notifyTeacherNote(a.case.id, a.case.reference);
     revalidatePath(`/parent/cases/${a.case.id}`);
     return { ok: true, data: { caseId: a.case.id, reference: a.case.reference, updated: true } };
   }
@@ -88,7 +107,7 @@ export async function submitQuickAssessmentAction(_: ActionState, formData: Form
       },
     });
     await tx.difficultyAssessment.create({
-      data: { childId: child.id, caseId: c.id, status: "SUBMITTED", submittedAt: new Date(), items: itemsStr, summary: notes || null },
+      data: { childId: child.id, caseId: c.id, status: "SUBMITTED", submittedAt: new Date(), items: itemsStr, summary: notes || null, ...extra },
     });
     return c;
   });
@@ -99,6 +118,7 @@ export async function submitQuickAssessmentAction(_: ActionState, formData: Form
     (tt) => ({ title: tt.parent.notif.caseSubmittedTitle, body: fmt(tt.parent.notif.caseSubmittedBody, { ref: reference, child: child.firstName }) }),
     `/review/cases/${created.id}`,
   );
+  await notifyTeacherNote(created.id, reference);
   revalidatePath("/parent");
   revalidatePath("/parent/cases");
   return { ok: true, data: { caseId: created.id, reference } };
