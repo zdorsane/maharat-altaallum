@@ -9,9 +9,9 @@ import { fieldErrors, type ActionState } from "@/lib/action";
 import { SCHOOL_LANGUAGES, SCHOOL_LEVELS } from "@/lib/constants";
 import { GENDERS } from "@/lib/assessment";
 import { fmt } from "@/lib/i18n/config";
-import { getI18n } from "@/lib/i18n/server";
+import { getI18n, type Dict } from "@/lib/i18n/server";
 import { formatDateTime } from "@/lib/utils";
-import { caseStaffRecipients, getOwnedCase, getOwnedChild, notifyUsers, readUploads, requireParent, storeDocuments } from "@/lib/parent";
+import { caseStaffRecipients, getOwnedCase, getOwnedChild, notifyCaseStaff, notifyUsers, readUploads, requireParent, storeDocuments } from "@/lib/parent";
 
 // ── Children ────────────────────────────────────────────────
 
@@ -137,13 +137,14 @@ export async function sendMessageAction(_: ActionState, formData: FormData): Pro
   const caseId = String(formData.get("caseId") ?? "") || null;
   const c = caseId ? await getOwnedCase(user.parentProfileId, caseId) : null;
 
-  // Reply to whoever last wrote to the parent in this thread; otherwise the case's staff.
+  // Everyone following the file receives it: the assigned reviewer and specialist (or the team while
+  // nobody is assigned), plus whoever last wrote to the parent in this thread.
   const lastIncoming = await db.message.findFirst({
     where: { recipientId: user.id, caseId: c?.id ?? null },
     orderBy: { createdAt: "desc" },
     select: { senderId: true },
   });
-  const recipients = lastIncoming ? [lastIncoming.senderId] : await caseStaffRecipients(c?.id ?? null);
+  const recipients = [...new Set([...(lastIncoming ? [lastIncoming.senderId] : []), ...(await caseStaffRecipients(c?.id ?? null))])];
   if (!recipients.length) return { ok: false, message: t.parent.caseForm.errors.tooManyRequests };
 
   await db.message.createMany({ data: recipients.map((recipientId) => ({ caseId: c?.id ?? null, senderId: user.id, recipientId, body })) });
@@ -157,14 +158,13 @@ export async function sendMessageAction(_: ActionState, formData: FormData): Pro
     }
   }
   const preview = body.length > 80 ? `${body.slice(0, 80)}…` : body;
-  await notifyUsers(
-    recipients,
-    (tt) => ({
-      title: c?.status === "WAITING_INFO" ? tt.parent.notif.infoProvidedTitle : tt.parent.notif.parentMessageTitle,
-      body: fmt(tt.parent.notif.parentMessageBody, { name: user.fullName, preview }),
-    }),
-    c ? `/review/cases/${c.id}` : "/review/messages",
-  );
+  const build = (tt: Dict) => ({
+    title: c?.status === "WAITING_INFO" ? tt.parent.notif.infoProvidedTitle : tt.parent.notif.parentMessageTitle,
+    body: fmt(tt.parent.notif.parentMessageBody, { name: user.fullName, preview }),
+  });
+  // Each recipient gets a link to their own view of the file (team or specialist).
+  if (c) await notifyCaseStaff(c.id, recipients, build);
+  else await notifyUsers(recipients, build, "/review/messages");
   await audit(user.id, "MESSAGE_SEND", "Message", c?.id ?? null);
   revalidatePath(c ? `/parent/cases/${c.id}` : "/parent/messages");
   revalidatePath("/parent/messages");

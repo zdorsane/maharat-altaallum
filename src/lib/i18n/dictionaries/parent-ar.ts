@@ -159,6 +159,7 @@ export const parentAr = {
         REFERRAL: "تم التوجيه نحو مختص",
         MESSAGE: "رسالة جديدة",
         DOCUMENT: "تمت إضافة وثائق",
+        TEACHER_NOTE: "ملاحظة جديدة من الأستاذ",
       },
     },
     appointments: {
