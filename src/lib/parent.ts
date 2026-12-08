@@ -111,6 +111,18 @@ export async function notifyUsers(userIds: string[], build: (t: Dict, locale: Lo
   );
 }
 
+/**
+ * Notifies the people working on a case, each with a link to their own view of it:
+ * specialists open /specialist/cases/…, the review team opens /review/cases/….
+ */
+export async function notifyCaseStaff(caseId: string, userIds: string[], build: (t: Dict, locale: Locale) => { title: string; body: string }) {
+  if (!userIds.length) return;
+  const users = await db.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, role: true } });
+  const specialists = users.filter((u) => u.role === "SPECIALIST").map((u) => u.id);
+  const team = users.filter((u) => u.role !== "SPECIALIST" && u.role !== "PARENT").map((u) => u.id);
+  await Promise.all([notifyUsers(specialists, build, `/specialist/cases/${caseId}`), notifyUsers(team, build, `/review/cases/${caseId}`)]);
+}
+
 /** Maps a case status onto the four stages shown to parents (index), or -1 when closed. */
 export function caseStage(status: string) {
   switch (status) {

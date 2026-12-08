@@ -160,6 +160,7 @@ export const parentFr: ParentDict = {
         REFERRAL: "Orientation vers un spécialiste",
         MESSAGE: "Nouveau message",
         DOCUMENT: "Documents ajoutés",
+        TEACHER_NOTE: "Nouvelle remarque du professeur",
       },
     },
     appointments: {

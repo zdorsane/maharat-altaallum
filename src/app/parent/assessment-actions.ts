@@ -7,7 +7,7 @@ import type { ActionState } from "@/lib/action";
 import { fmt } from "@/lib/i18n/config";
 import { getI18n, type Dict } from "@/lib/i18n/server";
 import { CONSULTATION_MODES, DIFFICULTY_SECTIONS, EDITABLE_CASE_STATUSES, isDifficulty, sectionsWithItems, type ConsultationMode } from "@/lib/assessment";
-import { caseStaffRecipients, newCaseReference, notifyUsers, requireParent } from "@/lib/parent";
+import { caseStaffRecipients, newCaseReference, notifyCaseStaff, notifyUsers, requireParent } from "@/lib/parent";
 
 /** Plain-text version of the automatic summary, stored as the case description. */
 function summaryText(t: Dict, childName: string, items: string[], notes: string, mode: ConsultationMode | null, teacherNote: string) {
@@ -78,7 +78,7 @@ export async function submitQuickAssessmentAction(_: ActionState, formData: Form
       }),
     ]);
     await audit(user.id, "ASSESSMENT_UPDATE", "DifficultyAssessment", a.id);
-    await notifyUsers(await caseStaffRecipients(a.case.id), (tt) => ({ title: tt.assessment.eventUpdated, body: a.case!.reference }), `/review/cases/${a.case.id}`);
+    await notifyCaseStaff(a.case.id, await caseStaffRecipients(a.case.id), (tt) => ({ title: tt.assessment.eventUpdated, body: a.case!.reference }));
     if (teacherNote !== (a.consultationNote ?? "")) await notifyTeacherNote(a.case.id, a.case.reference);
     revalidatePath(`/parent/cases/${a.case.id}`);
     return { ok: true, data: { caseId: a.case.id, reference: a.case.reference, updated: true } };

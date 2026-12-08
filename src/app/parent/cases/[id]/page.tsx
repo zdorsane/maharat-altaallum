@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertCircle, CalendarDays, Download, FileText, ImageIcon } from "lucide-react";
+import { AlertCircle, ArrowLeftRight, CalendarDays, Download, FileText, ImageIcon, NotebookPen, Reply, UserCheck } from "lucide-react";
 import { db } from "@/lib/db";
 import { caseStage, getOwnedCase, requireParent } from "@/lib/parent";
 import { getI18n } from "@/lib/i18n/server";
@@ -30,7 +30,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         categories: true,
         difficultyAssessment: true,
         // Parents only ever see events flagged visibleToParent; internal notes live elsewhere.
-        events: { where: { visibleToParent: true }, orderBy: { createdAt: "desc" } },
+        events: { where: { visibleToParent: true }, orderBy: { createdAt: "desc" }, include: { actor: { select: { fullName: true } } } },
+        assignedSpecialist: { select: { displayName: true } },
         documents: { orderBy: { createdAt: "desc" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true } },
         appointments: { orderBy: { scheduledAt: "desc" }, include: { specialist: { select: { displayName: true } } } },
         assessments: { where: { sharedWithParent: true }, orderBy: { date: "desc" }, include: { specialist: { select: { displayName: true } } } },
@@ -49,6 +50,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   // Messages sent to several staff members are stored once per recipient; show each once.
   const thread = messages.filter((m, i, all) => m.senderId !== user.id || all.findIndex((x) => x.senderId === user.id && x.body === m.body && Math.abs(+x.createdAt - +m.createdAt) < 5000) === i);
   const status = c.status as CaseStatus;
+  const tn = t.teacherNotes;
+  const teacherNotes = c.events.filter((e) => e.type === "TEACHER_NOTE" && e.message);
 
   return (
     <>
@@ -84,8 +87,51 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="space-y-6">
+          <Section title={tn.title}>
+            <div id="remarks" className="scroll-mt-28 space-y-3">
+              <p className="text-sm text-muted">{tn.parentSubtitle}</p>
+              {c.assignedSpecialist && (
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  <UserCheck className="size-4 text-primary" />
+                  {t.staffCase.assignedSpecialist}: <span className="text-primary">{c.assignedSpecialist.displayName}</span>
+                </p>
+              )}
+              {teacherNotes.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">{tn.parentEmpty}</p>
+              ) : (
+                <ul className="space-y-3">
+                  {teacherNotes.map((e) => (
+                    <li key={e.id} className="flex items-start gap-3 rounded-2xl border border-sun/40 bg-sun-soft p-4 text-sm">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sun text-[#29204D]">
+                        <NotebookPen className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-sun-ink">
+                          {e.actor?.fullName ?? tn.title} · {formatDateTime(e.createdAt, locale)}
+                        </p>
+                        <p dir="auto" className="mt-1 whitespace-pre-line">
+                          {e.message}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {teacherNotes.length > 0 && status !== "CLOSED" && (
+                <a href="#messages" className="btn-ghost w-full sm:w-auto">
+                  <Reply className="size-4" />
+                  {tn.reply}
+                </a>
+              )}
+            </div>
+          </Section>
+
           <Section title={p.messages}>
-            <div id="messages" className="space-y-3">
+            <div id="messages" className="scroll-mt-28 space-y-3">
+              <p className="flex items-start gap-2 rounded-xl bg-primary-soft px-3 py-2 text-xs font-semibold text-primary">
+                <ArrowLeftRight className="mt-0.5 size-4 shrink-0" />
+                {tn.parentFlow}
+              </p>
               {thread.length === 0 ? (
                 <p className="text-sm text-muted">{p.noMessages}</p>
               ) : (

@@ -1,6 +1,6 @@
-import { Download, FileText, ImageIcon, Info } from "lucide-react";
+import { ArrowLeftRight, Download, FileText, ImageIcon, Info, NotebookPen } from "lucide-react";
 import { db } from "@/lib/db";
-import type { CurrentUser } from "@/lib/auth";
+import { isStaff, type CurrentUser } from "@/lib/auth";
 import { fmt } from "@/lib/i18n/config";
 import type { Dict } from "@/lib/i18n/dictionaries/ar";
 import { STATUS_TONE, wilayaName, type CaseStatus, type CategoryKey } from "@/lib/constants";
@@ -9,6 +9,7 @@ import { Badge, Section } from "@/components/ui";
 import { BackLink, Detail } from "@/components/parent/bits";
 import { AssessmentSummary } from "@/components/assessment/summary";
 import { StaffReplyForm } from "./reply-form";
+import { AssignSpecialistForm, TeacherNoteForm } from "./teacher-forms";
 
 /** Full case file for the review team and the assigned specialist (access is checked by the caller). */
 export async function StaffCaseView({ caseId, viewer, t, locale, backHref }: { caseId: string; viewer: CurrentUser; t: Dict; locale: string; backHref: string }) {
@@ -20,7 +21,7 @@ export async function StaffCaseView({ caseId, viewer, t, locale, backHref }: { c
       categories: true,
       difficultyAssessment: true,
       documents: { orderBy: { createdAt: "desc" }, select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true } },
-      events: { orderBy: { createdAt: "desc" } },
+      events: { orderBy: { createdAt: "desc" }, include: { actor: { select: { fullName: true } } } },
       assignedSpecialist: { select: { displayName: true } },
       assignedReviewer: { select: { fullName: true } },
     },
@@ -38,6 +39,12 @@ export async function StaffCaseView({ caseId, viewer, t, locale, backHref }: { c
   await db.message.updateMany({ where: { caseId: c.id, recipientId: viewer.id, readAt: null }, data: { readAt: new Date() } });
   const status = c.status as CaseStatus;
   const child = c.child;
+  const tn = t.teacherNotes;
+  const teacherNotes = c.events.filter((e) => e.type === "TEACHER_NOTE" && e.message);
+  // Only the review team assigns the specialist (teacher); specialists with an account can receive files.
+  const specialists = isStaff(viewer)
+    ? await db.specialist.findMany({ where: { userId: { not: null }, isExternal: false }, orderBy: { displayName: "asc" }, select: { id: true, displayName: true } })
+    : [];
 
   return (
     <>
@@ -81,6 +88,10 @@ export async function StaffCaseView({ caseId, viewer, t, locale, backHref }: { c
           </Section>
 
           <Section title={s.messages}>
+            <p className="mb-4 flex items-start gap-2 rounded-xl bg-primary-soft px-3 py-2 text-xs font-semibold text-primary">
+              <ArrowLeftRight className="mt-0.5 size-4 shrink-0" />
+              {tn.staffFlow}
+            </p>
             {thread.length === 0 ? (
               <p className="mb-3 text-sm text-muted">{s.noMessages}</p>
             ) : (
@@ -102,6 +113,32 @@ export async function StaffCaseView({ caseId, viewer, t, locale, backHref }: { c
               </ul>
             )}
             {status !== "CLOSED" && <StaffReplyForm caseId={c.id} placeholder={s.reply} send={s.send} sending={s.sending} />}
+          </Section>
+
+          <Section title={tn.title}>
+            <p className="mb-4 text-sm text-muted">{tn.staffSubtitle}</p>
+            {teacherNotes.length === 0 ? (
+              <p className="mb-4 text-sm text-muted">{tn.empty}</p>
+            ) : (
+              <ul className="mb-4 space-y-3">
+                {teacherNotes.map((e) => (
+                  <li key={e.id} className="flex items-start gap-3 rounded-2xl border border-sun/40 bg-sun-soft p-4 text-sm">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sun text-[#29204D]">
+                      <NotebookPen className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-sun-ink">
+                        {e.actor?.fullName ?? "—"} · {formatDateTime(e.createdAt, locale)}
+                      </p>
+                      <p dir="auto" className="mt-1 whitespace-pre-line">
+                        {e.message}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {status !== "CLOSED" && <TeacherNoteForm caseId={c.id} labels={{ placeholder: tn.placeholder, send: tn.send, sending: tn.sending }} />}
           </Section>
         </div>
 
@@ -133,6 +170,22 @@ export async function StaffCaseView({ caseId, viewer, t, locale, backHref }: { c
               <Detail label={s.assignedReviewer}>{c.assignedReviewer?.fullName ?? s.none}</Detail>
               <Detail label={s.assignedSpecialist}>{c.assignedSpecialist?.displayName ?? s.none}</Detail>
             </div>
+            {isStaff(viewer) && status !== "CLOSED" && (
+              <div className="mt-4 border-t border-line pt-4">
+                <p className="mb-1 font-extrabold">{tn.assignTitle}</p>
+                <p className="mb-3 text-xs text-muted">{tn.assignHint}</p>
+                {specialists.length === 0 ? (
+                  <p className="text-sm text-muted">{tn.noSpecialists}</p>
+                ) : (
+                  <AssignSpecialistForm
+                    caseId={c.id}
+                    current={c.assignedSpecialistId}
+                    options={specialists.map((x) => ({ id: x.id, name: x.displayName }))}
+                    labels={{ label: tn.assignLabel, choose: tn.assignChoose, assign: tn.assignBtn, sending: tn.sending }}
+                  />
+                )}
+              </div>
+            )}
           </Section>
 
           <Section title={s.documents}>
